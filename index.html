@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Selvagem Financeiro</title>
+<meta name="theme-color" content="#010101">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+<header><img src="logo.jpg" alt="Logótipo Selvagens Crew" width="640" height="640" class="logo"><h1>Selvagem Financeiro</h1><button type="button" id="discreet" aria-pressed="false">Ocultar valores</button><input type="month" id="period" aria-label="Mês em análise"></header>
+<p id="status" role="status">A carregar…</p>
+<nav aria-label="Secções">
+  <a href="#inicio">Início</a><a href="#orcamento">Orçamento</a><a href="#faturas">Faturas</a><a href="#cofres">Cofres</a><a href="#garagem">Garagem</a><a href="#relatorios">Relatórios</a>
+</nav>
+
+<div class="view" id="v-inicio">
+  <section id="alert" role="alert" hidden></section>
+  <div class="tiles">
+    <div class="tile wide" id="limitTile" hidden><span>Resta do limite do mês</span><b id="limitLeft">—</b></div>
+    <div class="tile hero"><span>Sobra por dia (mês atual)</span><b id="perDay">—</b><span id="perDayHow"></span></div>
+    <div class="tile wide"><span>Despesa até hoje, face ao mês anterior</span><b id="compare">—</b><span id="compareHow"></span></div>
+    <div class="tile"><span>Saldo do mês</span><b id="balance">—</b></div>
+    <div class="tile"><span>Previsão de despesa do mês</span><b id="forecast">—</b></div>
+    <div class="tile"><span><i class="key" style="background:var(--green)"></i>Receitas</span><b id="income">—</b></div>
+    <div class="tile"><span><i class="key" style="background:var(--purple)"></i>Despesas</span><b id="expense">—</b></div>
+  </div>
+  <section>
+    <h2>Simular um gasto</h2>
+    <label>Se gastar (€)<input id="simulate" inputmode="decimal" placeholder="40"></label>
+    <p id="simulated" role="status" class="hint">Mostra o que sobra por dia, sem registar nada.</p>
+  </section>
+  <section><h2>Categorias</h2><svg viewBox="0 0 42 42" id="ring" aria-hidden="true"></svg><div id="cats"></div></section>
+  <section>
+    <h2>Novo movimento</h2>
+    <form id="form">
+      <label>Tipo<select id="type"><option value="expense">Despesa</option><option value="income">Receita</option></select></label>
+      <label>Valor (€)<input id="amount" inputmode="decimal" placeholder="12,50" required></label>
+      <label>Categoria<select id="category"></select></label>
+      <label>Data<input type="date" id="date" required></label>
+      <label class="wide">Setor no IRS<select id="sector"></select></label>
+      <label class="check wide"><input type="checkbox" id="nifAsked"> Pedi fatura com NIF</label>
+      <label class="wide">Nota (opcional)<input id="note" maxlength="80"></label>
+      <label class="wide" id="receiptField">Foto do recibo (opcional)<input type="file" id="receipt" accept="image/*"></label>
+      <button class="wide primary save" disabled>Guardar</button>
+    </form>
+  </section>
+  <section>
+    <h2>Últimos 6 meses</h2>
+    <div class="legend"><span><i class="key" style="background:var(--green)"></i>Receitas</span><span><i class="key" style="background:var(--purple)"></i>Despesas</span></div>
+    <div class="months" id="months"></div>
+    <p id="detail" aria-live="polite"></p>
+  </section>
+  <section><h2>Movimentos do mês</h2>
+    <div class="row"><input type="search" id="search" placeholder="Pesquisar" aria-label="Pesquisar movimentos"><select id="filterCat" aria-label="Filtrar por categoria"></select></div>
+    <ul id="list"></ul></section>
+</div>
+
+<div class="view" id="v-orcamento" hidden>
+  <section>
+    <h2>Limites do mês</h2>
+    <form id="budgetForm">
+      <label>Para<select id="budgetCat"></select></label>
+      <label>Limite (€)<input id="budgetAmount" inputmode="decimal" required></label>
+      <button class="wide primary save" disabled>Guardar limite</button>
+    </form>
+    <ul id="budgetList"></ul>
+  </section>
+  <section><h2>Pagamentos repetidos</h2><p class="hint">A mesma nota e um valor parecido em 2 dos últimos 3 meses, sem conta mensal criada.</p><ul id="repeatedList"></ul></section>
+</div>
+
+<div class="view" id="v-faturas" hidden>
+  <section>
+    <h2>Ler QR de fatura ou recibo</h2>
+    <label>Fotografar ou escolher imagem<input type="file" id="shot" accept="image/*" capture="environment"></label>
+    <label class="check"><input type="checkbox" id="keepPhoto" checked> Guardar a foto com o movimento</label>
+    <label>Ou colar o texto do QR<textarea id="qrText" rows="2"></textarea></label>
+    <div class="row"><button type="button" id="readText">Ler texto</button></div>
+    <p id="scanResult" role="status" class="hint"></p>
+  </section>
+  <section>
+    <h2>Contas a vencer</h2>
+    <form id="billForm">
+      <label class="wide">Nome<input id="billName" maxlength="60" required></label>
+      <label>Valor (€)<input id="billAmount" inputmode="decimal" required></label>
+      <label>Vence em<input type="date" id="billDue" required></label>
+      <label class="wide">Categoria<select id="billCat"></select></label>
+      <label class="check wide"><input type="checkbox" id="billRepeat"> Repete todos os meses</label>
+      <button class="wide primary save" disabled>Guardar conta</button>
+    </form>
+    <div class="row"><button type="button" id="ics" class="export">Avisos para o calendário (.ics)</button></div>
+    <p class="hint">A app não envia notificações. Importe o ficheiro .ics no calendário do telemóvel para ser avisado 3 dias antes.</p>
+    <ul id="billList"></ul>
+  </section>
+  <section><h2>Faturas guardadas</h2><ul id="docList"></ul></section>
+</div>
+
+<div class="view" id="v-cofres" hidden>
+  <section>
+    <h2>Guardar ou levantar</h2>
+    <form id="vaultForm">
+      <label>Cofre<select id="vaultKind"><option value="save">Poupança</option><option value="crypto">Cripto</option></select></label>
+      <label>Nome<input id="vaultName" maxlength="40" placeholder="Férias, BTC…" required></label>
+      <label>Operação<select id="vaultDir"><option value="1">Guardar / comprar</option><option value="-1">Levantar / vender</option></select></label>
+      <label>Valor (€)<input id="vaultAmount" inputmode="decimal" required></label>
+      <label id="qtyField">Quantidade (cripto)<input id="vaultQty" inputmode="decimal"></label>
+      <label id="goalField">Meta (€, opcional)<input id="vaultGoal" inputmode="decimal"></label>
+      <label class="wide">Data<input type="date" id="vaultDate" required></label>
+      <label class="wide" id="deadlineField">Prazo da meta (opcional)<input type="date" id="vaultDeadline"></label>
+      <button class="wide primary save" disabled>Registar</button>
+    </form>
+    <p class="hint">Registo manual. Não há cotações nem ligação a carteiras, e nunca escreva aqui chaves ou frases de recuperação.</p>
+  </section>
+  <section><h2>Cofre de poupança</h2><ul id="saveList"></ul></section>
+  <section><h2>Cofre de cripto</h2><ul id="cryptoList"></ul></section>
+</div>
+
+<div class="view" id="v-garagem" hidden>
+  <section>
+    <h2>Abastecimento</h2>
+    <form id="fuelForm">
+      <label>Carro<input id="car" maxlength="30" value="Carro" required></label>
+      <label>Data<input type="date" id="fuelDate" required></label>
+      <label>Km no conta-quilómetros<input id="km" inputmode="decimal" required></label>
+      <label>Unidade<select id="unit"><option value="L">Litros</option><option value="kWh">kWh (elétrico)</option></select></label>
+      <label>Quantidade<input id="litres" inputmode="decimal" required></label>
+      <label>Total pago (€)<input id="fuelAmount" inputmode="decimal" required></label>
+      <label class="check"><input type="checkbox" id="full" checked> Depósito cheio</label>
+      <label class="check wide"><input type="checkbox" id="fuelNif"> Pedi fatura com NIF</label>
+      <button class="wide primary save" disabled>Guardar abastecimento</button>
+    </form>
+    <p class="hint">O consumo calcula-se entre dois depósitos cheios. Cada abastecimento entra também nas despesas de Transporte.</p>
+  </section>
+  <section>
+    <h2>Prazos do carro</h2>
+    <form id="dueForm">
+      <label>O quê<select id="dueKind"><option>IUC</option><option>Inspeção</option><option>Seguro</option><option>Revisão</option></select></label>
+      <label>Carro<input id="dueCar" maxlength="30" value="Carro" required></label>
+      <label>Data limite<input type="date" id="dueDate" required></label>
+      <label>Valor previsto (€)<input id="dueAmount" inputmode="decimal" required></label>
+      <button class="wide primary save" disabled>Guardar prazo</button>
+    </form>
+    <p class="hint">Aparece em Faturas, nas contas a vencer e no ficheiro de calendário.</p>
+  </section>
+  <section><h2>Consumo</h2><div id="fuelStats"></div><ul id="fuelList"></ul></section>
+</div>
+
+<div class="view" id="v-relatorios" hidden>
+  <section>
+    <h2>Retrospetiva</h2>
+    <label>Ano<select id="year"></select></label>
+    <div id="review"></div>
+    <div class="row">
+      <button type="button" id="pdfYear" class="export">PDF do ano</button>
+      <button type="button" id="pdfMonth" class="export">PDF do mês</button>
+      <button type="button" id="csv" class="export">CSV do ano</button>
+    </div>
+  </section>
+  <section><h2>Estimativa de IRS</h2><div id="irs"></div></section>
+  <section>
+    <h2>Importar extrato do banco (CSV)</h2>
+    <label>Ficheiro que descarregou do banco<input type="file" id="statement" accept=".csv,.txt,text/csv"></label>
+    <p id="statementInfo" role="status" class="hint">Nada é gravado antes de confirmar.</p>
+    <ul id="statementPreview"></ul>
+    <div class="row"><button type="button" id="statementSave" class="primary" hidden>Importar</button></div>
+  </section>
+  <section>
+    <h2>Partilha a dois</h2>
+    <p class="hint">Exporta as despesas do mês escolhido num ficheiro cifrado. Envie o ficheiro e a frase por canais diferentes.</p>
+    <label>Frase secreta (8 ou mais caracteres)<input type="password" id="pairKey" autocomplete="off"></label>
+    <div class="row"><button type="button" id="pairExport" class="export">Exportar o meu mês</button></div>
+    <label>Abrir o ficheiro da outra pessoa<input type="file" id="pairFile" accept=".json,application/json"></label>
+    <p id="pairResult" role="status" class="hint"></p>
+  </section>
+  <section>
+    <h2>Cópia de segurança</h2>
+    <p class="hint">Descarregue o JSON e guarde-o no Google Drive (menu Partilhar ou carregar no Drive). As fotos não vão na cópia.</p>
+    <div class="row"><button type="button" id="json" class="export">Descarregar JSON</button></div>
+    <label>Repor a partir de um JSON<input type="file" id="restore" accept=".json,application/json"></label>
+  </section>
+  <section>
+    <h2>Apagar todos os dados</h2>
+    <p class="hint">Não dá para anular. Descarregue primeiro o JSON.</p>
+    <label>Escreva APAGAR para confirmar<input id="wipeWord" autocomplete="off"></label>
+    <div class="row"><button type="button" id="wipe">Apagar tudo</button></div>
+  </section>
+</div>
+
+<div class="view" id="v-assistente" hidden>
+  <section>
+    <h2>Assistente</h2>
+    <p class="hint">Responde o Claude, não o Muse. A cada pergunta envia um resumo dos seus movimentos, contas e cofres (sem NIF nem fotos) e conta para os limites da sua conta. Pode errar: confirme os valores.</p>
+    <div id="chat" aria-live="polite"></div>
+    <form id="askForm">
+      <label class="wide">Pergunta<textarea id="question" rows="2" maxlength="500" required placeholder="Onde gastei mais este mês?"></textarea></label>
+      <button class="wide primary" id="ask" disabled>Perguntar</button>
+    </form>
+    <p id="askStatus" role="status" class="hint">A ligar o assistente…</p>
+  </section>
+</div>
+</main>
+<button type="button" id="add" class="primary" aria-label="Registo rápido">+</button>
+<dialog id="entry" aria-labelledby="entryTitle">
+  <h2 id="entryTitle">Registo rápido</h2>
+  <form id="quick">
+    <label class="wide">Valor e nome<input id="line" placeholder="18,40 Continente" autocomplete="off"></label>
+    <button class="wide primary">Rever</button>
+  </form>
+  <div class="row"><button type="button" id="goQr">Fatura com QR</button><button type="button" id="goCsv">Extrato CSV</button><button type="button" id="closeEntry">Fechar</button></div>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@4.0.0/dist/jspdf.umd.min.js"></script>
+<script src="pwa.js"></script>
+<script src="core.js"></script>
+<script src="quick.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
